@@ -9,7 +9,10 @@ struct RootView: View {
     var body: some View {
         Group {
             if let email = session.signedInEmail {
-                ShopViews(email: email, onSignOut: session.signOut, authorizeOrder: session.placeOrder)
+                ShopViews(email: email, onSignOut: session.signOut, authorizeOrder: session.placeOrder,
+                          loadDeliveryAddress: session.loadDeliveryAddress, saveDeliveryAddress: session.saveDeliveryAddress,
+                          checkoutTrace: session.traceHook(.checkout, email: email))
+                    .id(email)
             } else {
                 AccountView()
             }
@@ -131,7 +134,13 @@ private struct AccountView: View {
                         SecureField(creating ? "At least 8 characters" : "Enter your password", text: $password)
                             .textContentType(creating ? .newPassword : .password)
                             .focused($focus, equals: .password)
-                            .onSubmit { submit(nil) }
+                            .onSubmit {
+                                guard canSubmit, session.challenge == nil else { return }
+                                session.traceHook(creating ? .signup : .signIn, email: email)?(
+                                    ClickTrace(readings: [], duration: nil, trackpad: nil, button: nil,
+                                               ambiguous: false, keyboard: true))
+                                submit(nil)
+                            }
                     }
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.large)
@@ -156,7 +165,8 @@ private struct AccountView: View {
                             .accessibilityLabel("Error. " + errorMessage)
                     }
 
-                    TrialClickButton(title: creating ? "Create Account" : "Sign In", enabled: canSubmit) { sample in
+                    TrialClickButton(title: creating ? "Create Account" : "Sign In", enabled: canSubmit,
+                                     onTrace: session.traceHook(creating ? .signup : .signIn, email: email)) { sample in
                         submit(sample)
                     }
                     .frame(width: 230, height: 40)
@@ -216,6 +226,9 @@ private struct VerificationView: View {
                 Text(pending.sample == nil ? "Verify your identity" : "Suspicious activity")
                     .font(.title.bold())
                 Text("Enter the one-time code for " + pending.email + " to " + (pending.operation == .checkout ? "place this order." : "finish signing in."))
+                if ShopCode.usesDevelopmentCode {
+                    Text("Local development code: 123456").font(.callout).foregroundStyle(.secondary)
+                }
                 TextField("6-digit code", text: $code)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.large)
@@ -223,10 +236,10 @@ private struct VerificationView: View {
                     .focused($focused)
                     .onSubmit(verify)
                 if !feedback.isEmpty { Text(feedback).font(.callout) }
-                Button("Request a new code") {
+                Button(ShopCode.usesDevelopmentCode ? "Restart code timer" : "Request a new code") {
                     session.resendCode()
                     code = ""
-                    feedback = "A new code is ready."
+                    feedback = ShopCode.usesDevelopmentCode ? "The five-minute timer has restarted." : "A new code is ready."
                 }
                 .buttonStyle(.link)
                 Divider()

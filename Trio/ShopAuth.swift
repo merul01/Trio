@@ -6,9 +6,9 @@ import Foundation
 import TrioMatcher
 #endif
 
-private enum ShopAuthError: LocalizedError {
+enum ShopAuthError: LocalizedError {
     case invalidEmail, shortPassword, duplicate, invalidCredentials, signedOut, storage
-    case wrongCode, expiredCode, usedCode, tooManyAttempts
+    case invalidAddress, wrongCode, expiredCode, usedCode, tooManyAttempts
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +17,7 @@ private enum ShopAuthError: LocalizedError {
         case .duplicate: return "An account already exists for this email. Sign in instead."
         case .invalidCredentials: return "Check your email address and password."
         case .signedOut: return "Sign in again to continue."
+        case .invalidAddress: return "Complete the delivery address before saving it."
         case .storage: return "Your local account could not be opened or saved. Please try again."
         case .wrongCode: return "That code didn’t match. Try again."
         case .expiredCode: return "This code has expired. Request a new code."
@@ -29,6 +30,7 @@ private enum ShopAuthError: LocalizedError {
 private struct AccountProfile: Codable {
     let termsVersion: Int
     let termsAcceptedAt: Date
+    var deliveryAddress: DeliveryAddress?
     var matcherState: Data?
     var studyID: UUID?
     // Older encrypted records stored their enrollment directly in this field.
@@ -190,6 +192,30 @@ final class ShopAuth {
         #endif
     }
 
+    func savedDeliveryAddress(email input: String) throws -> DeliveryAddress? {
+        let email = Self.normalizedEmail(input)
+        let key = try sessionKey(email)
+        return try decrypt(read(email), email: email, key: key).deliveryAddress
+    }
+
+    func saveDeliveryAddress(_ address: DeliveryAddress, email input: String) throws {
+        let email = Self.normalizedEmail(input)
+        let key = try sessionKey(email)
+        let normalized = address.normalized
+        guard normalized.isComplete else { throw ShopAuthError.invalidAddress }
+        try whileWritingAccounts {
+            let record = try read(email)
+            // Patch only the address. Older accounts can still carry fields from an earlier matcher.
+            let clear = try decryptedData(record, email: email, key: key)
+            guard var fields = try JSONSerialization.jsonObject(with: clear) as? [String: Any] else {
+                throw ShopAuthError.storage
+            }
+            fields["deliveryAddress"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(normalized))
+            let updated = try JSONSerialization.data(withJSONObject: fields)
+            try savePayload(updated, email: email, key: key, salt: record.salt)
+        }
+    }
+
     func calibrationSummary(email input: String) throws -> Data? {
         let email = Self.normalizedEmail(input)
         let key = try sessionKey(email)
@@ -224,15 +250,22 @@ final class ShopAuth {
     // The authenticated ciphertext doubles as the password verifier. Bind it to the
     // account identity, and retain the derived key only for the current session.
     private func decrypt(_ record: SealedAccount, email: String, key: SymmetricKey) throws -> AccountProfile {
+        try JSONDecoder().decode(AccountProfile.self, from: decryptedData(record, email: email, key: key))
+    }
+
+    private func decryptedData(_ record: SealedAccount, email: String, key: SymmetricKey) throws -> Data {
         let box = try AES.GCM.SealedBox(combined: record.ciphertext)
         guard let clear = try? AES.GCM.open(box, using: key, authenticating: Data(email.utf8)) else {
             throw ShopAuthError.invalidCredentials
         }
-        return try JSONDecoder().decode(AccountProfile.self, from: clear)
+        return clear
     }
 
     private func save(_ profile: AccountProfile, email: String, key: SymmetricKey, salt: Data) throws {
-        let clear = try JSONEncoder().encode(profile)
+        try savePayload(JSONEncoder().encode(profile), email: email, key: key, salt: salt)
+    }
+
+    private func savePayload(_ clear: Data, email: String, key: SymmetricKey, salt: Data) throws {
         let box = try AES.GCM.seal(clear, using: key, authenticating: Data(email.utf8))
         guard let ciphertext = box.combined else { throw ShopAuthError.storage }
         let record = SealedAccount(version: 1, salt: salt, ciphertext: ciphertext)
@@ -270,13 +303,23 @@ final class ShopAuth {
 }
 
 struct ShopCode {
+    #if DEBUG || TRIO_LOCAL_TRIAL
+    static let usesDevelopmentCode = true
+    #else
+    static let usesDevelopmentCode = false
+    #endif
+
     let value: String
     private let expiry: ContinuousClock.Instant
     private var attempts = 0
     private var used = false
 
     init() {
+        #if DEBUG || TRIO_LOCAL_TRIAL
+        value = "123456"
+        #else
         value = String(format: "%06d", Int.random(in: 0...999_999))
+        #endif
         expiry = .now.advanced(by: .seconds(300))
     }
 

@@ -10,9 +10,67 @@ struct TrialSample: Codable, Equatable {
     let duration: Double
 }
 
+struct ForceReading: Equatable {
+    let seconds: Double
+    let pressure: Double
+}
+
+struct ClickTrace {
+    let readings: [ForceReading]
+    let duration: Double?
+    let trackpad: CGPoint?
+    let button: CGPoint?
+    let ambiguous: Bool
+    let keyboard: Bool
+}
+
+#if DEBUG || TRIO_LOCAL_TRIAL
+final class ForceTraceBuffer {
+    private(set) var readings: [ForceReading] = []
+
+    func record(seconds: Double, pressure: Double) {
+        guard seconds.isFinite, seconds >= 0, (0...1).contains(pressure) else { return }
+        let reading = ForceReading(seconds: seconds, pressure: pressure)
+        if let last = readings.last, seconds <= last.seconds {
+            // Preserve order when AppKit delivers an older timestamp. At identical
+            // timestamps display the strongest observed force once.
+            let index = readings.firstIndex { $0.seconds >= seconds }!
+            if readings[index].seconds == seconds {
+                if pressure > readings[index].pressure { readings[index] = reading }
+                return
+            }
+            readings.insert(reading, at: index)
+        } else {
+            readings.append(reading)
+        }
+        if readings.count > 256 { compact() }
+    }
+
+    private func compact() {
+        // Retain actual endpoints and the minimum/maximum in successive groups.
+        // Repeated compaction still retains the peak of the whole hold.
+        var kept = [readings[0]]
+        for start in stride(from: 1, to: readings.count - 1, by: 4) {
+            let end = min(start + 4, readings.count - 1)
+            var low = start
+            var high = start
+            for index in start..<end {
+                if readings[index].pressure < readings[low].pressure { low = index }
+                if readings[index].pressure >= readings[high].pressure { high = index }
+            }
+            kept.append(readings[min(low, high)])
+            if low != high { kept.append(readings[max(low, high)]) }
+        }
+        kept.append(readings[readings.count - 1])
+        readings = kept
+    }
+}
+#endif
+
 struct TrialClickButton: NSViewRepresentable {
     let title: String
     let enabled: Bool
+    var onTrace: ((ClickTrace) -> Void)? = nil
     let action: (TrialSample?) -> Void
 
     func makeNSView(context: Context) -> ReleaseButton {
@@ -35,6 +93,9 @@ struct TrialClickButton: NSViewRepresentable {
         button.isEnabled = enabled && context.environment.isEnabled
         button.bezelColor = button.isEnabled ? .controlAccentColor : nil
         button.onRelease = action
+        #if DEBUG || TRIO_LOCAL_TRIAL
+        button.onTrace = onTrace
+        #endif
         button.updateTouchObservation()
     }
 
@@ -49,6 +110,11 @@ struct TrialClickButton: NSViewRepresentable {
 
     final class ReleaseButton: NSButton {
         var onRelease: ((TrialSample?) -> Void)?
+        #if DEBUG || TRIO_LOCAL_TRIAL
+        var onTrace: ((ClickTrace) -> Void)? {
+            didSet { if onTrace == nil { press?.trace = nil } }
+        }
+        #endif
         private var contacts: [NSTouch] = []
         private var press: Press?
         private var touchMonitor: Any?
@@ -63,11 +129,18 @@ struct TrialClickButton: NSViewRepresentable {
             var released: TimeInterval?
             var waitForFingerLift = false
             var fingerLifted = false
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            var trace: ForceTraceBuffer?
+            #endif
         }
 
         // NSButton routes keyboard equivalents, Space and accessibility presses here.
         @objc func activateWithoutPointer() {
             guard isEnabled, press == nil else { return }
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            onTrace?(ClickTrace(readings: [], duration: nil, trackpad: nil, button: nil,
+                                ambiguous: false, keyboard: true))
+            #endif
             onRelease?(nil)
         }
 
@@ -78,7 +151,10 @@ struct TrialClickButton: NSViewRepresentable {
             let spot = CGPoint(x: (point.x - bounds.minX) / bounds.width,
                                y: (point.y - bounds.minY) / bounds.height)
             press = Press(began: event.timestamp, buttonSpot: spot,
-                          contact: contacts.count == 1 ? contacts[0] : nil)
+                          contact: contacts.count == 1 ? contacts[0] : nil, ambiguous: contacts.count > 1)
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            if onTrace != nil { press?.trace = ForceTraceBuffer() }
+            #endif
             highlight(true)
         }
 
@@ -93,6 +169,9 @@ struct TrialClickButton: NSViewRepresentable {
             // Mouse event pressure can have a fixed placeholder even on an ordinary mouse.
             // Use only AppKit pressure-change events from the dedicated pressure stream.
             let value = Double(event.pressure)
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            current.trace?.record(seconds: event.timestamp - current.began, pressure: value)
+            #endif
             guard value > 0, value <= 1 else { return }
             press?.peakPressure = max(current.peakPressure ?? 0, value)
         }
@@ -179,6 +258,7 @@ struct TrialClickButton: NSViewRepresentable {
                 return
             }
             contacts = indirect.filter { NSTouch.Phase.touching.contains($0.phase) }
+            if contacts.count > 1 { press?.ambiguous = true }
             if let original = press?.contact {
                 if contacts.contains(where: { !$0.identity.isEqual(original.identity) }) {
                     press?.ambiguous = true
@@ -197,6 +277,16 @@ struct TrialClickButton: NSViewRepresentable {
             }
             cancelPress()
             let duration = released - current.began
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            if let trace = current.trace, let onTrace {
+                let measuredDuration = duration.isFinite && duration >= 0 ? duration : nil
+                let pad = current.contact?.normalizedPosition
+                let usablePad = pad.flatMap { (0...1).contains($0.x) && (0...1).contains($0.y) ? $0 : nil }
+                onTrace(ClickTrace(readings: trace.readings, duration: measuredDuration,
+                                   trackpad: current.ambiguous ? nil : usablePad,
+                                   button: current.buttonSpot, ambiguous: current.ambiguous, keyboard: false))
+            }
+            #endif
             if !current.ambiguous, let point = current.contact?.normalizedPosition,
                let pressure = current.peakPressure, duration > 0,
                (0...1).contains(point.x), (0...1).contains(point.y) {

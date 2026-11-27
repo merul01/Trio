@@ -25,7 +25,7 @@ private func price(_ cents: Int) -> String {
     (Decimal(cents) / 100).formatted(.currency(code: "USD"))
 }
 
-private struct DeliveryAddress {
+struct DeliveryAddress: Codable, Equatable {
     var name = ""
     var street = ""
     var apartment = ""
@@ -34,10 +34,16 @@ private struct DeliveryAddress {
     var postalCode = ""
     var country = "United States"
 
+    var normalized: Self {
+        func trim(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return Self(name: trim(name), street: trim(street), apartment: trim(apartment),
+                    city: trim(city), region: trim(region), postalCode: trim(postalCode), country: trim(country))
+    }
+
     var isComplete: Bool {
-        [name, street, city, region, postalCode].allSatisfy {
-            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+        let clean = normalized
+        return [clean.name, clean.street, clean.city, clean.region, clean.postalCode, clean.country]
+            .allSatisfy { !$0.isEmpty }
     }
 }
 
@@ -51,14 +57,23 @@ struct ShopViews: View {
     let email: String
     let onSignOut: () -> Void
     let authorizeOrder: (TrialSample?, @escaping () -> Void) -> Void
+    var loadDeliveryAddress: () throws -> DeliveryAddress? = { nil }
+    var saveDeliveryAddress: (DeliveryAddress) throws -> Void = { _ in }
+
+    var checkoutTrace: ((ClickTrace) -> Void)? = nil
 
     private enum Page { case collection, bag, checkout, receipt }
     @State private var page: Page = .collection
     @State private var quantities: [String: Int] = [:]
     @State private var address = DeliveryAddress()
+    @State private var savedAddress: DeliveryAddress?
+    @State private var preparedDeliveryDraft = false
+    @State private var deliveryLoadError: String?
+    @State private var deliverySaveError: String?
     @State private var receipt: ShopReceipt?
     @State private var activeOrderAttempt: UUID?
     @AccessibilityFocusState private var receiptTitleFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private var lines: [BagLine] {
         StoreProduct.collection.compactMap { product in
@@ -114,9 +129,20 @@ struct ShopViews: View {
             .help("Browse the collection")
             Spacer()
             Button { page = .bag } label: {
-                Label("Bag (\(count))", systemImage: "bag")
+                Label {
+                    Text("Bag (\(count))").foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: count > 0 ? "bag.fill" : "bag")
+                        .foregroundStyle(count > 0 ? Color.black : Color.primary)
+                        .frame(width: 24, height: 24)
+                        .background {
+                            if count > 0 && colorScheme == .dark {
+                                Circle().fill(.white)
+                            }
+                        }
+                }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("shop.bag")
             Divider().frame(height: 18)
             Menu {
@@ -202,7 +228,10 @@ struct ShopViews: View {
                     }
                     .frame(maxWidth: .infinity)
                     summaryPanel {
-                        Button("Checkout") { page = .checkout }
+                        Button("Checkout") {
+                            if !preparedDeliveryDraft { loadAddress() }
+                            page = .checkout
+                        }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.large)
                             .accessibilityIdentifier("shop.checkout")
@@ -275,6 +304,7 @@ struct ShopViews: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                    addressControls
                     Divider().padding(.vertical, 2)
                     Text("Payment").font(.title2.weight(.semibold))
                     Label("Test card •••• 4242", systemImage: "creditcard")
@@ -283,12 +313,66 @@ struct ShopViews: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 summaryPanel {
-                    TrialClickButton(title: "Place Order", enabled: address.isComplete && !lines.isEmpty) { sample in
+                    TrialClickButton(title: "Place Order", enabled: address.isComplete && !lines.isEmpty, onTrace: checkoutTrace) { sample in
                         submitOrder(sample)
                     }
                     .frame(width: 230, height: 40)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var addressControls: some View {
+        if let deliveryLoadError {
+            Text("Couldn’t load your saved address. " + deliveryLoadError)
+                .font(.callout)
+            Button("Retry Loading Address", action: loadAddress)
+        } else {
+            HStack(spacing: 10) {
+                Button(savedAddress == nil ? "Save Delivery Address" : "Save Changes", action: saveAddress)
+                    .disabled(!address.isComplete || address.normalized == savedAddress)
+                    .accessibilityIdentifier("shop.delivery.save")
+                if address.normalized == savedAddress {
+                    Label("Saved to your account", systemImage: "checkmark")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let deliverySaveError {
+                Text("Couldn’t save this address. " + deliverySaveError)
+                    .font(.callout)
+            } else if savedAddress != nil && address.normalized != savedAddress {
+                Text("These edits apply to this order. Choose Save Changes to use them on future orders.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func loadAddress() {
+        do {
+            savedAddress = try loadDeliveryAddress()
+            if !preparedDeliveryDraft || address == DeliveryAddress() {
+                address = savedAddress ?? DeliveryAddress()
+            }
+            deliveryLoadError = nil
+        } catch {
+            deliveryLoadError = error.localizedDescription
+        }
+        preparedDeliveryDraft = true
+    }
+
+    private func saveAddress() {
+        let clean = address.normalized
+        guard clean.isComplete else { return }
+        do {
+            try saveDeliveryAddress(clean)
+            savedAddress = clean
+            address = clean
+            deliverySaveError = nil
+        } catch {
+            deliverySaveError = error.localizedDescription
         }
     }
 
@@ -303,6 +387,10 @@ struct ShopViews: View {
             receipt = ShopReceipt(number: "FF-" + attempt.uuidString.prefix(8), lines: ordered)
             quantities = [:]
             address = DeliveryAddress()
+            savedAddress = nil
+            preparedDeliveryDraft = false
+            deliveryLoadError = nil
+            deliverySaveError = nil
             page = .receipt
         }
     }
