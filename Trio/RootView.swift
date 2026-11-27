@@ -6,18 +6,68 @@ struct RootView: View {
     @State private var summary: CalibrationDocument?
     @State private var showSavePanel = false
 
+    #if DEBUG || TRIO_LOCAL_TRIAL
+    @State private var showDeveloperDetails = false
+    #endif
+
+    @ViewBuilder private var shop: some View {
+        if let email = session.signedInEmail {
+            ShopViews(email: email, onSignOut: session.signOut, authorizeOrder: session.placeOrder,
+                      loadDeliveryAddress: session.loadDeliveryAddress, saveDeliveryAddress: session.saveDeliveryAddress,
+                      checkoutTrace: session.traceHook(.checkout, email: email))
+                .id(email)
+        } else {
+            AccountView()
+        }
+    }
+
     var body: some View {
-        Group {
-            if let email = session.signedInEmail {
-                ShopViews(email: email, onSignOut: session.signOut, authorizeOrder: session.placeOrder,
-                          loadDeliveryAddress: session.loadDeliveryAddress, saveDeliveryAddress: session.saveDeliveryAddress,
-                          checkoutTrace: session.traceHook(.checkout, email: email))
-                    .id(email)
-            } else {
-                AccountView()
+        VStack(spacing: 0) {
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            HStack(spacing: 14) {
+                Image(systemName: "waveform.path.ecg")
+                    .foregroundStyle(session.inspector.isEnabled ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+                Toggle("Developer Mode", isOn: Binding(
+                    get: { session.inspector.isEnabled },
+                    set: { session.inspector.setEnabled($0) }
+                ))
+                .toggleStyle(.switch)
+                .fixedSize()
+                .accessibilityIdentifier("dev.mode")
+                if session.inspector.isEnabled {
+                    Text("Recording trial clicks in memory").foregroundStyle(.secondary)
+                } else {
+                    Text("Show the click graph and verification details").foregroundStyle(.secondary)
+                }
+                Spacer()
             }
+            .padding(.horizontal, 20)
+            .frame(height: 42)
+            .background(.bar)
+            Divider()
+            #endif
+            shop
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            if session.inspector.isEnabled {
+                Divider()
+                DeveloperGraphBar(inspector: session.inspector, onShowDetails: { showDeveloperDetails = true })
+            }
+            #endif
         }
         .frame(minWidth: 850, minHeight: 610)
+        #if DEBUG || TRIO_LOCAL_TRIAL
+        .sheet(isPresented: $showDeveloperDetails) {
+            VStack(spacing: 0) {
+                ClickInspectorView(inspector: session.inspector)
+                Divider()
+                HStack { Spacer(); Button("Done") { showDeveloperDetails = false }.keyboardShortcut(.cancelAction) }
+                    .padding(12)
+            }
+            .frame(width: 720, height: 575)
+        }
+        #endif
         .sheet(isPresented: Binding(
             get: { session.challenge != nil },
             set: { if !$0 { session.cancelVerification() } }
@@ -229,6 +279,13 @@ private struct VerificationView: View {
                 if ShopCode.usesDevelopmentCode {
                     Text("Local development code: 123456").font(.callout).foregroundStyle(.secondary)
                 }
+                #if DEBUG || TRIO_LOCAL_TRIAL
+                if session.inspector.isEnabled, let reason = session.inspector.records.last?.explanation {
+                    LabeledContent("Developer Mode") { Text(reason) }
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                #endif
                 TextField("6-digit code", text: $code)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.large)

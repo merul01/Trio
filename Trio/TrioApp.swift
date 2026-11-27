@@ -13,9 +13,6 @@ struct TrioAuthApp: App {
         .defaultSize(width: 940, height: 730)
         .commands {
             CommandMenu("Development") {
-                #if DEBUG || TRIO_LOCAL_TRIAL
-                Button("Click Inspector…") { openWindow(id: "click-inspector") }
-                #endif
                 Button("Open Test Mailbox") {
                     openWindow(id: "test-mailbox")
                 }
@@ -27,19 +24,6 @@ struct TrioAuthApp: App {
                 #endif
             }
         }
-
-        #if DEBUG || TRIO_LOCAL_TRIAL
-        Window("Click Inspector", id: "click-inspector") {
-            ClickInspectorView(inspector: session.inspector, initialEmail: session.signedInEmail)
-                .onDisappear {
-                    session.inspector.clear()
-                    session.inspector.address = ""
-                }
-        }
-        .defaultSize(width: 760, height: 710)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        #endif
 
         Window("Test Mailbox", id: "test-mailbox") {
             TestMailboxView()

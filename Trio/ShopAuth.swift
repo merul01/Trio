@@ -5,6 +5,9 @@ import Foundation
 #if canImport(TrioMatcher)
 import TrioMatcher
 #endif
+#if (DEBUG || TRIO_LOCAL_TRIAL) && canImport(TrioMatcherDiagnostics)
+import TrioMatcherDiagnostics
+#endif
 
 enum ShopAuthError: LocalizedError {
     case invalidEmail, shortPassword, duplicate, invalidCredentials, signedOut, storage
@@ -172,6 +175,32 @@ final class ShopAuth {
         #else
         _ = key
         return false
+        #endif
+    }
+
+    func developerComparison(email input: String, sample: TrialSample) throws -> String {
+        let email = Self.normalizedEmail(input)
+        let key = try sessionKey(email)
+        #if (DEBUG || TRIO_LOCAL_TRIAL) && canImport(TrioMatcher) && canImport(TrioMatcherDiagnostics)
+        let profile = try decrypt(read(email), email: email, key: key)
+        var signal = sample.signal
+        let reasons = try profile.state().withUnsafeBytes { buffer in
+            trio_model_differences(buffer.baseAddress, buffer.count, &signal)
+        }
+        guard reasons >= 0 else { throw ShopAuthError.storage }
+        if reasons == 0 { return "" }
+        if reasons == TRIO_DIAG_NO_ENROLLMENT { return "This account has no enrolled trackpad click yet." }
+        if reasons == TRIO_DIAG_INVALID_SAMPLE { return "The click did not contain a usable measurement." }
+        var measures: [String] = []
+        if reasons & TRIO_DIAG_PRESSURE != 0 { measures.append("force") }
+        if reasons & TRIO_DIAG_TRACKPAD != 0 { measures.append("physical trackpad position") }
+        if reasons & TRIO_DIAG_BUTTON != 0 { measures.append("click position within the button") }
+        if reasons & TRIO_DIAG_DURATION != 0 { measures.append("hold duration") }
+        guard !measures.isEmpty else { return "" }
+        return "Outside the enrolled range for " + measures.formatted(.list(type: .and)) + "."
+        #else
+        _ = key
+        return ""
         #endif
     }
 

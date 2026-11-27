@@ -2,123 +2,171 @@
 import Charts
 import SwiftUI
 
-struct ClickInspectorView: View {
-    @Bindable var inspector: ClickInspector
-    var initialEmail: String? = nil
+struct DeveloperGraphBar: View {
+    let inspector: ClickInspector
+    let onShowDetails: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Click Inspector").font(.largeTitle.bold())
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Trial account").font(.headline)
-                    HStack(spacing: 10) {
-                        TextField("Account email", text: $inspector.address)
-                            .textFieldStyle(.roundedBorder)
-                            .disabled(inspector.recording)
-                            .accessibilityLabel("Trial account email")
-                        if inspector.recording {
-                            Button("Stop Recording", action: inspector.stop)
-                        } else {
-                            Button("Start Recording", action: inspector.start)
-                                .buttonStyle(.borderedProminent)
-                                .disabled(inspector.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Click force").font(.headline)
+                ForceChart(selected: inspector.selected, reference: nil, compact: true)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 5) {
+                if let click = inspector.selected {
+                    Text("#\(click.number) · \(click.operation)").font(.headline)
+                    Text(click.outcome).font(.callout).lineLimit(3).help(click.outcome)
+                    Text(click.explanation ?? captureSummary(click.trace))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                } else {
+                    Text("No clicks yet").font(.headline)
+                    Text("Try a click or submit a form to see the pressure your Mac reports.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 12) {
+                    PracticeButton(inspector: inspector)
+                    Button("See Details", action: onShowDetails)
+                        .buttonStyle(.link)
+                        .accessibilityIdentifier("dev.details")
+                }
+            }
+            .frame(width: 315, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 22)
+        .frame(height: 160)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+private struct PracticeButton: View {
+    let inspector: ClickInspector
+
+    var body: some View {
+        TrialClickButton(title: "Try a click", enabled: true, isDefaultAction: false, onTrace: inspector.practice) { _ in }
+            .frame(width: 145, height: 32)
+            .accessibilityIdentifier("dev.practice")
+            .help("Record a practice click for the graph. Your authentication profile stays unchanged.")
+    }
+}
+
+private func captureSummary(_ trace: ClickTrace) -> String {
+    if trace.keyboard { return "Keyboard or accessibility activation. No trackpad measurement." }
+    if trace.readings.isEmpty { return "No pressure events were recorded." }
+    if trace.readings.allSatisfy({ $0.pressure == 0 }) { return "The trackpad reported zero pressure." }
+    if trace.ambiguous { return "More than one possible trackpad contact." }
+    if trace.trackpad == nil { return "Pressure measured. Finger position unavailable." }
+    if trace.button == nil { return "Pressure measured. Button position unavailable." }
+    if trace.duration == nil { return "Pressure measured. Hold duration unavailable." }
+    let peak = trace.readings.map(\.pressure).max() ?? 0
+    let milliseconds = (trace.duration ?? 0) * 1000
+    return "Peak \(peak.formatted(.number.precision(.fractionLength(2)))) · \(milliseconds.formatted(.number.precision(.fractionLength(0)))) ms hold"
+}
+
+struct ClickInspectorView: View {
+    @Bindable var inspector: ClickInspector
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Click details").font(.title2.bold())
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 12) {
+                        PracticeButton(inspector: inspector)
+                        Text("Practice clicks are demos and never update your authentication profile.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
                         Button("Clear", action: inspector.clear)
                             .disabled(inspector.records.isEmpty && inspector.reference == nil)
                     }
-                    Text(inspector.recording
-                         ? "Recording signup, sign-in and checkout submissions for this account."
-                         : "Start recording to inspect signup, sign-in and checkout submissions for this account.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                Divider()
-                if let selected = inspector.selected {
-                    HStack(spacing: 12) {
-                        Picker("Recorded click", selection: Binding(
-                            get: { inspector.selected?.id },
-                            set: { inspector.selectedID = $0 }
-                        )) {
-                            ForEach(inspector.records.reversed(), id: \.id) { click in
-                                Text("#\(click.number) · \(click.operation)").tag(Optional(click.id))
+                    if let selected = inspector.selected {
+                        HStack(spacing: 12) {
+                            Picker("Recorded click", selection: Binding(
+                                get: { inspector.selected?.id },
+                                set: { inspector.selectedID = $0 }
+                            )) {
+                                ForEach(inspector.records.reversed(), id: \.id) { click in
+                                    Text("#\(click.number) · \(click.operation)").tag(Optional(click.id))
+                                }
                             }
+                            Spacer()
+                            Button("Use as Reference", action: inspector.useSelectedAsReference)
+                                .disabled(inspector.reference?.id == selected.id)
                         }
-                        .fixedSize()
-                        Spacer()
-                        Button("Use as Reference", action: inspector.useSelectedAsReference)
-                            .disabled(inspector.reference?.id == selected.id)
+                        HStack(spacing: 20) {
+                            Label("Selected #\(selected.number)", systemImage: "circle.fill").foregroundStyle(.blue)
+                            if let reference = inspector.reference {
+                                Label("Reference #\(reference.number)", systemImage: "diamond").foregroundStyle(.orange)
+                            }
+                            Spacer()
+                        }
+                        .font(.callout)
                     }
-                    labels(selected: selected, reference: inspector.reference)
-                    ForceChart(selected: selected, reference: inspector.reference)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Force over time").font(.headline)
+                        ForceChart(selected: inspector.selected, reference: inspector.reference)
+                        Text(inspector.records.isEmpty
+                             ? "No pressure points yet. Press and release Try a click to make a demo recording."
+                             : "The reference is a recorded click from this session. The learned account profile is stored separately.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     HStack(spacing: 18) {
-                        PositionPlot(title: "Physical trackpad", selected: selected.trace.trackpad,
+                        PositionPlot(title: "Physical trackpad", selected: inspector.selected?.trace.trackpad,
                                      reference: inspector.reference?.trace.trackpad)
-                        PositionPlot(title: "Submit button", selected: selected.trace.button,
+                        PositionPlot(title: "Submit button", selected: inspector.selected?.trace.button,
                                      reference: inspector.reference?.trace.button)
                     }
-                    Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Capture details").font(.headline)
-                        captureDetails(selected, name: "Selected")
-                        if let reference = inspector.reference, reference.id != selected.id {
-                            captureDetails(reference, name: "Reference")
+                    if let selected = inspector.selected {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Capture details").font(.headline)
+                            Text("#\(selected.number) · \(selected.operation) · \(selected.outcome)")
+                            if let explanation = selected.explanation {
+                                Text(explanation).font(.callout)
+                            }
+                            captureDetails(selected, name: "Selected")
+                            if let reference = inspector.reference, reference.id != selected.id {
+                                captureDetails(reference, name: "Reference")
+                            }
                         }
                     }
-                } else {
-                    ContentUnavailableView {
-                        Label("No recorded clicks", systemImage: "cursorarrow.click")
-                    } description: {
-                        Text(inspector.recording ? "Submit a form in the shopping window to see its capture here."
-                             : "Record a trial to compare force, timing and click position.")
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 215)
                 }
-            }
-            .padding(24)
-            .frame(maxWidth: 930, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .frame(minWidth: 570, minHeight: 420)
-        .onAppear {
-            if inspector.address.isEmpty, !inspector.recording, let initialEmail {
-                inspector.address = initialEmail
+                .padding(22)
+                .frame(maxWidth: 930, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
         }
-    }
-
-    private func labels(selected: InspectedClick, reference: InspectedClick?) -> some View {
-        HStack(spacing: 20) {
-            Label("Selected #\(selected.number)", systemImage: "circle.fill").foregroundStyle(.blue)
-            if let reference {
-                if reference.id == selected.id {
-                    Text("Also the reference").foregroundStyle(.secondary)
-                } else {
-                    Label("Reference #\(reference.number)", systemImage: "diamond").foregroundStyle(.orange)
-                }
-            }
-            Spacer()
-            Text(selected.outcome).foregroundStyle(.secondary)
-        }
-        .font(.callout)
+        .frame(minWidth: 570, idealWidth: 730, minHeight: 440, idealHeight: 660)
     }
 
     private func captureDetails(_ click: InspectedClick, name: String) -> some View {
         let trace = click.trace
         var details: [String] = []
         if trace.keyboard {
-            details.append("Keyboard or accessibility activation.")
+            details.append("Activated with a keyboard or accessibility control.")
         } else {
-            if trace.ambiguous { details.append("Ambiguous trackpad contact.") }
+            if trace.ambiguous { details.append("Multiple possible trackpad contacts made the finger position uncertain.") }
             if trace.readings.isEmpty {
-                details.append("No pressure event was recorded.")
+                details.append("The Mac provided no pressure measurements for this click.")
             } else if trace.readings.allSatisfy({ $0.pressure == 0 }) {
-                details.append("All measured pressure values were zero. Verification requires a positive reading.")
+                details.append("All measured pressure values were zero. A positive reading is needed for verification.")
             }
             if trace.trackpad == nil { details.append("Physical trackpad position unavailable.") }
             if trace.button == nil { details.append("Button position unavailable.") }
             if trace.duration == nil { details.append("Hold duration unavailable.") }
-            if details.isEmpty { details.append("Pressure, duration and both positions captured.") }
+            if details.isEmpty { details.append("Pressure, hold duration and both positions were measured.") }
         }
         if let duration = trace.duration {
             details.append("Hold \((duration * 1000).formatted(.number.precision(.fractionLength(0...1)))) ms.")
@@ -134,44 +182,45 @@ struct ClickInspectorView: View {
 }
 
 private struct ForceChart: View {
-    let selected: InspectedClick
+    let selected: InspectedClick?
     let reference: InspectedClick?
+    var compact = false
 
-    private var other: InspectedClick? { reference?.id == selected.id ? nil : reference }
-    private var lastMillisecond: Double {
-        let end = [selected.trace, other?.trace].compactMap { $0 }.map { trace in
-            max(trace.duration ?? 0, trace.readings.map(\.seconds).max() ?? 0)
-        }.max() ?? 0
-        return max(1, end * 1000)
+    private var other: InspectedClick? { reference?.id == selected?.id ? nil : reference }
+    private var timeDomain: ClosedRange<Double> {
+        let traces = [selected?.trace, other?.trace].compactMap { $0 }
+        let times = traces.flatMap { $0.readings.map(\.seconds) }
+        let first = min(0, times.min() ?? 0) * 1000
+        let last = max(0, times.max() ?? 0, traces.compactMap(\.duration).max() ?? 0) * 1000
+        return last > first ? first...last : 0...1000
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Force over time").font(.headline)
-            if !selected.trace.readings.isEmpty || !(other?.trace.readings.isEmpty ?? true) {
-                Chart {
-                    marks(selected.trace.readings, reference: false)
-                    if let other {
-                        marks(other.trace.readings, reference: true)
-                    }
-                }
-                .chartXScale(domain: 0...lastMillisecond)
-                .chartYScale(domain: 0...1)
-                .chartYAxis {
-                    AxisMarks(position: .leading, values: [0.0, 0.25, 0.50, 0.75, 1.0]) { _ in
-                        AxisGridLine()
-                        AxisValueLabel()
-                    }
-                }
-                .chartXAxisLabel("Elapsed time (ms)")
-                .chartYAxisLabel("Normalized pressure")
-                .frame(height: 170)
-            } else {
-                Text("No measured pressure points in this selection.")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .padding(.vertical, 15)
+        Chart {
+            if let selected {
+                marks(selected.trace.readings, reference: false)
+            }
+            if let other {
+                marks(other.trace.readings, reference: true)
             }
         }
+        .chartXScale(domain: timeDomain)
+        .chartYScale(domain: 0...1)
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: compact ? 4 : 6)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: compact ? [0.0, 0.5, 1.0] : [0.0, 0.25, 0.50, 0.75, 1.0]) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
+        .chartXAxisLabel("Time from button-down (ms)")
+        .chartYAxisLabel("Normalized pressure")
+        .frame(height: compact ? 111 : 170)
     }
 
     @ChartContentBuilder

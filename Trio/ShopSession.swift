@@ -38,9 +38,9 @@ final class ShopSession: ObservableObject {
         #endif
     }
 
-    private func finishTrace(_ operation: ShopPress, email: String, outcome: String) {
+    private func finishTrace(_ operation: ShopPress, email: String, outcome: String, explanation: String? = nil) {
         #if DEBUG || TRIO_LOCAL_TRIAL
-        inspector.complete(operation, email: email, outcome: outcome)
+        inspector.complete(operation, email: email, outcome: outcome, explanation: explanation)
         #endif
     }
 
@@ -98,7 +98,14 @@ final class ShopSession: ObservableObject {
             finishTrace(press, email: email, outcome: "Click accepted")
             completion()
         } else {
-            finishTrace(press, email: email, outcome: "Code requested")
+            #if DEBUG || TRIO_LOCAL_TRIAL
+            var explanation: String?
+            if inspector.isEnabled, let sample {
+                let detail = try? auth.developerComparison(email: email, sample: sample)
+                explanation = detail.flatMap { $0.isEmpty ? nil : $0 }
+            }
+            finishTrace(press, email: email, outcome: "Code requested", explanation: explanation)
+            #endif
             challenge = Challenge(email: email, operation: operation, sample: sample, onVerified: completion)
         }
     }

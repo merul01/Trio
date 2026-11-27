@@ -29,7 +29,8 @@ final class ForceTraceBuffer {
     private(set) var readings: [ForceReading] = []
 
     func record(seconds: Double, pressure: Double) {
-        guard seconds.isFinite, seconds >= 0, (0...1).contains(pressure) else { return }
+        // Paired stage-one onset can slightly precede its mouse-down timestamp.
+        guard seconds.isFinite, (0...1).contains(pressure) else { return }
         let reading = ForceReading(seconds: seconds, pressure: pressure)
         if let last = readings.last, seconds <= last.seconds {
             // Preserve order when AppKit delivers an older timestamp. At identical
@@ -70,6 +71,7 @@ final class ForceTraceBuffer {
 struct TrialClickButton: NSViewRepresentable {
     let title: String
     let enabled: Bool
+    var isDefaultAction: Bool = true
     var onTrace: ((ClickTrace) -> Void)? = nil
     let action: (TrialSample?) -> Void
 
@@ -78,7 +80,7 @@ struct TrialClickButton: NSViewRepresentable {
         button.setButtonType(.momentaryPushIn)
         button.bezelStyle = .rounded
         button.controlSize = .large
-        button.keyEquivalent = "\r"
+        button.keyEquivalent = isDefaultAction ? "\r" : ""
         button.keyEquivalentModifierMask = []
         button.target = button
         button.action = #selector(ReleaseButton.activateWithoutPointer)
@@ -90,6 +92,7 @@ struct TrialClickButton: NSViewRepresentable {
 
     func updateNSView(_ button: ReleaseButton, context: Context) {
         button.title = title
+        button.keyEquivalent = isDefaultAction ? "\r" : ""
         button.isEnabled = enabled && context.environment.isEnabled
         button.bezelColor = button.isEnabled ? .controlAccentColor : nil
         button.onRelease = action
@@ -117,16 +120,30 @@ struct TrialClickButton: NSViewRepresentable {
         #endif
         private var contacts: [NSTouch] = []
         private var press: Press?
+        // Separate AppKit streams can deliver the click onset in either order.
+        // This limit only pairs contemporaneous event evidence; it is not a force threshold.
+        private let onsetInterval: TimeInterval = 0.032
+        private var earlyPressure: OnsetPressure?
         private var touchMonitor: Any?
         private var hoverArea: NSTrackingArea?
+
+        private struct OnsetPressure {
+            let timestamp: TimeInterval
+            let force: Double
+            let windowPoint: CGPoint
+            let contact: NSTouch?
+        }
 
         private struct Press {
             let began: TimeInterval
             let buttonSpot: CGPoint
-            let contact: NSTouch?
+            var contact: NSTouch?
+            let associatedPressure: Bool
+            var canAdoptContact: Bool
             var ambiguous = false
             var peakPressure: Double?
             var released: TimeInterval?
+            var settlingStreams = false
             var waitForFingerLift = false
             var fingerLifted = false
             #if DEBUG || TRIO_LOCAL_TRIAL
@@ -145,16 +162,31 @@ struct TrialClickButton: NSViewRepresentable {
         }
 
         override func mouseDown(with event: NSEvent) {
+            guard press?.settlingStreams != true else { return }
+            let onset = earlyPressure
             cancelPress()
             let point = convert(event.locationInWindow, from: nil)
             guard isEnabled, bounds.contains(point), bounds.width > 0, bounds.height > 0 else { return }
             let spot = CGPoint(x: (point.x - bounds.minX) / bounds.width,
                                y: (point.y - bounds.minY) / bounds.height)
-            press = Press(began: event.timestamp, buttonSpot: spot,
-                          contact: contacts.count == 1 ? contacts[0] : nil, ambiguous: contacts.count > 1)
+            let associatedPressure = event.associatedEventsMask.contains(.pressure)
+            let contact = contacts.count == 1 ? contacts[0] : nil
+            press = Press(began: event.timestamp, buttonSpot: spot, contact: contact,
+                          associatedPressure: associatedPressure,
+                          canAdoptContact: associatedPressure || event.subtype == .touch,
+                          ambiguous: contacts.count > 1)
             #if DEBUG || TRIO_LOCAL_TRIAL
             if onTrace != nil { press?.trace = ForceTraceBuffer() }
             #endif
+            if associatedPressure, let onset, contacts.count <= 1,
+               abs(onset.timestamp - event.timestamp) <= onsetInterval,
+               hypot(onset.windowPoint.x - event.locationInWindow.x,
+                     onset.windowPoint.y - event.locationInWindow.y) <= 1 {
+                let sameContact = contact.map { onset.contact?.identity.isEqual($0.identity) == true } ?? false
+                if sameContact || (onset.timestamp == event.timestamp && onset.contact == nil) {
+                    recordPressure(onset.force, timestamp: onset.timestamp)
+                }
+            }
             highlight(true)
         }
 
@@ -164,15 +196,35 @@ struct TrialClickButton: NSViewRepresentable {
         }
 
         override func pressureChange(with event: NSEvent) {
-            guard let current = press, current.released == nil,
-                  event.type == .pressure, event.timestamp >= current.began, event.stage == 1 else { return }
-            // Mouse event pressure can have a fixed placeholder even on an ordinary mouse.
-            // Use only AppKit pressure-change events from the dedicated pressure stream.
+            guard event.type == .pressure else { return }
+            guard event.stage == 1 else {
+                earlyPressure = nil
+                return
+            }
             let value = Double(event.pressure)
+            guard (0...1).contains(value) else { return }
+            guard let current = press else {
+                guard shouldReadTouches(from: event), contacts.count <= 1 else { return }
+                earlyPressure = OnsetPressure(timestamp: event.timestamp, force: value,
+                                              windowPoint: event.locationInWindow, contact: contacts.first)
+                return
+            }
+            if let released = current.released, event.timestamp > released { return }
+            if event.timestamp < current.began {
+                guard current.associatedPressure, current.began - event.timestamp <= onsetInterval,
+                      let contact = current.contact, contacts.count == 1,
+                      contacts[0].identity.isEqual(contact.identity) else { return }
+            }
+            recordPressure(value, timestamp: event.timestamp)
+            if current.released != nil { finishIfReleased() }
+        }
+
+        private func recordPressure(_ value: Double, timestamp: TimeInterval) {
+            guard let current = press else { return }
             #if DEBUG || TRIO_LOCAL_TRIAL
-            current.trace?.record(seconds: event.timestamp - current.began, pressure: value)
+            current.trace?.record(seconds: timestamp - current.began, pressure: value)
             #endif
-            guard value > 0, value <= 1 else { return }
+            guard value > 0 else { return }
             press?.peakPressure = max(current.peakPressure ?? 0, value)
         }
 
@@ -183,8 +235,19 @@ struct TrialClickButton: NSViewRepresentable {
                 return
             }
             press?.released = event.timestamp
-            press?.waitForFingerLift = current.peakPressure != nil || event.subtype == .touch
+            press?.waitForFingerLift = current.associatedPressure || current.peakPressure != nil || event.subtype == .touch
             highlight(false)
+            if current.associatedPressure && (current.peakPressure == nil || current.contact == nil) {
+                // The final pressure/touch callback can arrive after mouseUp on a brief
+                // press. Accept only events timestamped within the original interaction.
+                press?.settlingStreams = true
+                let began = current.began
+                DispatchQueue.main.asyncAfter(deadline: .now() + onsetInterval) { [weak self] in
+                    guard let self, self.press?.began == began else { return }
+                    self.press?.settlingStreams = false
+                    self.finishIfReleased()
+                }
+            }
             finishIfReleased()
         }
 
@@ -194,9 +257,10 @@ struct TrialClickButton: NSViewRepresentable {
 
         private func readButtonTouches(_ event: NSEvent) {
             if shouldReadTouches(from: event) {
-                updateContacts(event.touches(matching: .any, in: self))
+                updateContacts(event.touches(matching: .any, in: self), timestamp: event.timestamp)
             } else {
                 contacts.removeAll()
+                earlyPressure = nil
             }
         }
 
@@ -219,9 +283,10 @@ struct TrialClickButton: NSViewRepresentable {
             touchMonitor = NSEvent.addLocalMonitorForEvents(matching: .gesture) { [weak self] event in
                 guard let self, let window = self.window, event.window === window else { return event }
                 if self.shouldReadTouches(from: event) {
-                    self.updateContacts(event.allTouches())
+                    self.updateContacts(event.allTouches(), timestamp: event.timestamp)
                 } else {
                     self.contacts.removeAll()
+                    self.earlyPressure = nil
                 }
                 return event
             }
@@ -246,11 +311,11 @@ struct TrialClickButton: NSViewRepresentable {
         }
 
         override func mouseExited(with event: NSEvent) {
-            if press == nil { contacts.removeAll() }
+            if press == nil { discardInput() }
             super.mouseExited(with: event)
         }
 
-        private func updateContacts(_ touches: Set<NSTouch>) {
+        private func updateContacts(_ touches: Set<NSTouch>, timestamp: TimeInterval) {
             let indirect = touches.filter { $0.type == .indirect }
             guard !indirect.isEmpty else { return }
             if indirect.contains(where: { $0.phase == .cancelled }) {
@@ -258,7 +323,24 @@ struct TrialClickButton: NSViewRepresentable {
                 return
             }
             contacts = indirect.filter { NSTouch.Phase.touching.contains($0.phase) }
-            if contacts.count > 1 { press?.ambiguous = true }
+            if let onset = earlyPressure, let original = onset.contact,
+               contacts.count != 1 || !contacts[0].identity.isEqual(original.identity) {
+                earlyPressure = nil
+            }
+            if indirect.count > 1 {
+                press?.ambiguous = true
+                earlyPressure = nil
+            }
+            if let current = press, current.contact == nil, current.canAdoptContact, !current.ambiguous,
+               timestamp <= (current.released ?? .infinity), indirect.count == 1, let sole = contacts.first {
+                // A newly beginning contact after down may be an unrelated finger.
+                // An overlapping, already-active contact can arrive one input frame late.
+                if sole.phase == .began && timestamp > current.began {
+                    press?.canAdoptContact = false
+                } else if abs(timestamp - current.began) <= onsetInterval {
+                    press?.contact = sole
+                }
+            }
             if let original = press?.contact {
                 if contacts.contains(where: { !$0.identity.isEqual(original.identity) }) {
                     press?.ambiguous = true
@@ -272,6 +354,7 @@ struct TrialClickButton: NSViewRepresentable {
 
         private func finishIfReleased() {
             guard let current = press, let released = current.released else { return }
+            if current.settlingStreams && (current.peakPressure == nil || current.contact == nil) { return }
             if current.waitForFingerLift, current.contact != nil, !current.fingerLifted {
                 return
             }
@@ -308,6 +391,7 @@ struct TrialClickButton: NSViewRepresentable {
         override func mouseCancelled(with event: NSEvent) { discardInput() }
 
         func cancelPress() {
+            earlyPressure = nil
             press = nil
             highlight(false)
         }
