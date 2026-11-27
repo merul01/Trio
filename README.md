@@ -1,56 +1,23 @@
-# Trio — Pressure- and Location-Based Second Factor (macOS HCI Prototype)
+# Trio for macOS
 
-Trio is a macOS HCI prototype that explores using **how you click**—your trackpad **pressure** and **click spot**—as a subtle second factor, inspired by Duo but designed to feel **seamless** instead of interruptive.
+Form & Field is the local shopping app for Trio’s sign-in and checkout trials. Build the **Trio** scheme in `Trio.xcodeproj` and choose **My Mac** as the destination. The deployment target is macOS 26.1. From a terminal in the repository, you can run:
 
-The app mimics a Stony Brook–style NetID login with Duo, then layers Trio on top as an **invisible behavioral factor**. It’s not about full fledge security yet; it’s about **interaction design, feedback, and feasibility**.
+```sh
+xcodebuild -project Trio.xcodeproj -scheme Trio -configuration Debug -destination 'platform=macOS' -derivedDataPath /tmp/TrioShopBuild build
+open '/tmp/TrioShopBuild/Build/Products/Debug/Form & Field.app'
+```
 
-## 🧱 Tech Stack
+## Try the shop
 
-- **Platform:** macOS app
-- **Language:** Swift
-- **UI:** SwiftUI
-- **Input:** Mac trackpad (`NSEvent.pressure` via `NSViewRepresentable`)
-- **Storage:** In-memory only (`ObservableObject` + Swift models), wiped on restart
+1. Create an account with a test email and a new password. Read and accept the terms.
+2. Browse the collection and add an item to your bag. At checkout, enter a fictional delivery address and place the simulated order.
+3. Select **Account → Sign Out** to try sign-in with the same account. Accounts persist across launches. The bag and shipping details last for the shopping session.
+4. When the app asks for a code, open **Development → Open Test Mailbox** (⇧⌘M). Enter the current six-digit code within five minutes. The local mailbox substitutes for email delivery during this development milestone.
 
-No backend, no keychain, no real Duo integration. Everything is local and fake-data only.
+## Input and verification
 
----
+The signup, sign-in and order buttons use the same native control. Each waits for pointer release before it submits. A complete Force Touch sample combines physical touch position, position within the button, peak first-stage pressure and press duration. Ambiguous or unavailable samples, including keyboard submissions, use the code flow at sign-in and checkout.
 
-## 🧪 Developer Beta vs Public Beta
+The public source build uses a one-time code for sign-in and checkout. The owner’s local build automatically uses the optional private matcher when its SDK is installed in the ignored `PrivateBuild/` directory. The app encrypts account profiles with a salted password-derived key and keeps them on this Mac. It simulates payments and delivery.
 
-**Developer Beta Testing mode:**
-
-- Explicit labels: Soft / Medium / Firm.
-- Live pressure indicator on the login screen.
-- Spot visualizations with tolerance circles.
-- Great for screen-recorded demos and user testing.
-
-**Public Beta mode:**
-
-- Keeps pressure/spot logic but hides raw internals.
-- UI feels like a polished Duo login page.
-- Trio behaves like a subtle, invisible second factor.
-
-Mode differences are purely presentational; the underlying auth logic is the same.
-
----
-
-## 🚀 Running the App
-
-1. Clone the repo:
-
-   ```bash
-   git clone https://github.com/merul01/Trio.git
-   cd Trio
-
-2.	Open the Xcode project:
-
-    ```bash
-    open Trio.xcodeproj
-
-3.	In Xcode:
-
-  	•	Select the macOS target.
-	  •	Build & Run (⌘R).
-
-    
+In a supervised hardware trial, a signed-in volunteer can choose **Development → Save Calibration Summary…** once sufficient usable presses are available. Saving creates a local JSON file containing a random study ID and aggregate pressure-variation measurements. Sharing is a separate choice. These summaries can inform future calibration across participants.

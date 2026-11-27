@@ -1,0 +1,2 @@
+// The private SDK installer adds its Swift module and static library search paths here.
+#include? "PrivateBuild/Matcher.xcconfig"

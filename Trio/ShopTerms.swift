@@ -1,0 +1,39 @@
+import SwiftUI
+
+struct ShopTerms: View {
+    @Environment(\.dismiss) private var dismiss
+    static let disclosure = "This shop uses trackpad force, finger and button position, and press duration only to authenticate you. Your profile stays on this Mac. These data are never used for marketing or personalization."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Terms and Conditions")
+                .font(.title.bold())
+                .padding(24)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    section("Using the shop", "Form & Field is a local shopping trial. You can create an account, browse desk accessories, change quantities in your bag, and place a simulated order. The shop runs on this Mac. Use a sample email address, shipping details and a password created for this trial.")
+                    section("Your account", "Your email address identifies your account. When you create it, the shop records your agreement to these terms and begins a sign-in profile for this account on this Mac. Keep your password private. Signing out ends the current shopping session.")
+                    section("How authentication works", Self.disclosure + " On supported hardware, the shop samples the press on Create Account, Sign In and Place Order, from press to release. It compares the sample with your local profile to decide whether to request an additional verification code. An unfamiliar press that you confirm with a code can help the profile adjust over time.")
+                    section("Additional verification", "A keyboard, a mouse or a trackpad may provide too little information for a comparison. You can continue with a one-time code. Codes expire and can be used once. In this local trial they are delivered to the app’s test mailbox. Requesting another code replaces the current one.")
+                    section("Optional authentication trials", "You may separately choose to save a local calibration summary for a study of authentication tolerances across participants. That file contains a random study identifier, a sample count and a summary of pressure variation. It excludes your email, individual clicks and click locations. Saving and sharing are voluntary. The app never uploads this file.")
+                    section("Prices and checkout", "Prices and order totals are displayed in US dollars. Review the items, quantities, delivery details and total before placing an order. You can return to your bag to make changes. Payment is simulated. No funds are collected and no products are shipped.")
+                    section("Local records", "Your account and authentication profile are stored on this Mac between visits. The shop keeps shopping and delivery details for the current session. Closing a session or cancelling a verification request discards its active code. The shop does not send your click measurements to a retailer or advertising service.")
+                }
+                .padding(24)
+            }
+            Divider()
+            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+                .padding(16)
+        }
+        .frame(width: 535, height: 505)
+    }
+
+    private func section(_ title: String, _ body: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            Text(body).font(.body).textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

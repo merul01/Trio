@@ -1,0 +1,10 @@
+/PrivateBuild/
+/DerivedData/
+/build/
+*.app/
+*.dSYM/
+*.a
+*.account
+Form and Field calibration*.json
+.DS_Store
+.Rhistory
