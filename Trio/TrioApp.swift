@@ -6,7 +6,7 @@ struct TrioAuthApp: App {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("Form & Field", id: "shop") {
+        Window("Trio", id: "shop") {
             RootView()
                 .environmentObject(session)
         }

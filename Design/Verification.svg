@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="592" height="944" viewBox="0 0 592 944" role="img" aria-labelledby="title desc">
+  <title id="title">How Trio verifies a press</title>
+  <desc id="desc">For sign-in and checkout, an accepted trackpad sample can update the account profile and complete the action. An unusable sample or a missing local match requests a code. A valid code completes the action. A usable verified sample may update the profile.</desc>
+  <rect width="592" height="944" fill="#ffffff" />
+  <text x="36" y="48" font-size="27" font-weight="700" font-family="Helvetica,Arial,sans-serif" text-anchor="start" fill="#30232a">How Trio verifies a press</text>
+  <path d="M 36 68 H 556" stroke="#cfc3c7" fill="none" />
+  <g transform="translate(36,84)">
+    <path d="M213.559,67.6L213.559,71.433C213.559,75.267,213.559,82.933,213.6,88.725C213.642,94.517,213.725,98.433,213.794,101.683C213.864,104.934,213.919,107.517,213.946,108.809L213.974,110.101" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="214.04,113.10 209.87,105.19 217.86,105.02" fill="#744353" />
+    <path d="M251.4,233.91L262.085,245.717C272.77,257.524,294.139,281.138,304.865,295.82C315.591,310.502,315.674,316.252,315.748,321.335C315.822,326.419,315.886,330.836,315.918,333.044L315.95,335.252" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="315.99,338.25 311.88,330.31 319.88,330.19" fill="#744353" />
+    <path d="M177.048,234.242L166.427,245.993C155.806,257.745,134.563,281.249,123.942,310.246C113.32,339.244,113.32,373.736,113.32,408.229C113.32,442.721,113.32,477.213,114.153,497.292C114.986,517.372,116.651,523.038,118.129,528.066C119.606,533.093,120.896,537.48,121.541,539.674L122.185,541.867" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="123.03,544.75 116.94,538.20 124.61,535.94" fill="#744353" />
+    <path d="M284.868,447.065L275.966,457.839C267.064,468.612,249.261,490.159,235.114,503.765C220.968,517.372,210.478,523.038,200.575,528.388C190.673,533.738,181.356,538.771,176.698,541.287L172.04,543.804" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="169.40,545.23 174.54,537.91 178.34,544.95" fill="#744353" />
+    <path d="M325.406,468.807L326.454,475.956C327.503,483.106,329.599,497.406,330.647,513.735C331.695,530.064,331.695,548.422,331.695,568.26C331.695,588.098,331.695,609.416,334.504,623.647C337.314,637.879,342.932,645.025,348.138,651.647C353.344,658.269,358.139,664.367,360.536,667.416L362.933,670.465" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="364.79,672.82 356.70,669.01 362.99,664.06" fill="#744353" />
+    <path d="M229.331,587.857L263.177,595.003C297.023,602.149,364.714,616.441,395.751,627.16C426.788,637.879,421.17,645.025,415.963,651.647C410.757,658.269,405.963,664.367,403.566,667.416L401.169,670.465" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="399.31,672.82 401.11,664.06 407.40,669.01" fill="#744353" />
+    <path d="M129.508,587.857L129.508,595.003C129.508,602.149,129.508,616.441,129.508,634.262C129.508,652.082,129.508,673.432,129.508,691.468C129.508,709.505,129.508,724.229,134.387,733.508C139.266,742.786,149.024,746.62,158.161,750.209C167.299,753.799,175.816,757.145,180.074,758.818L184.333,760.491" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="187.13,761.59 178.22,762.39 181.14,754.94" fill="#744353" />
+    <path d="M382.051,715.953L382.051,719.786C382.051,723.62,382.051,731.286,377.762,737.036C373.474,742.786,364.897,746.62,356.929,750.181C348.961,753.742,341.601,757.032,337.921,758.676L334.242,760.321" stroke="#744353" stroke-width="1.8" fill="none" />
+    <polygon points="331.50,761.55 337.17,754.63 340.44,761.93" fill="#744353" />
+    <rect x="296.91" y="293.75" width="37.19" height="22.0" fill="#ffffff" />
+    <text x="315.51" y="309.75" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Yes</text>
+    <rect x="96.95" y="397.23" width="32.75" height="22.0" fill="#ffffff" />
+    <text x="113.32" y="413.23" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">No</text>
+    <rect x="215.08" y="500.71" width="32.75" height="22.0" fill="#ffffff" />
+    <text x="231.46" y="516.71" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">No</text>
+    <rect x="313.1" y="555.78" width="37.19" height="22.0" fill="#ffffff" />
+    <text x="331.7" y="571.78" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Yes</text>
+    <rect x="347.7" y="610.86" width="169.42" height="39.75199890136719" fill="#ffffff" />
+    <text x="432.41" y="626.23" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Valid code and usable</text>
+    <text x="432.41" y="645.23" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">sample</text>
+    <rect x="29.55" y="683.71" width="199.92" height="22.152000427246094" fill="#ffffff" />
+    <text x="129.51" y="699.78" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Valid code without sample</text>
+    <g transform="translate(213.56,37.80)">
+      <rect width="188.203125" height="59.599998474121094" x="-94.1015625" y="-29.799999237060547" stroke="#ab576a" stroke-width="1.4" fill="#fcf8f8" rx="6" />
+      <text x="0" y="-4.5" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Sign-in or checkout</text>
+      <text x="0" y="14.5" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">submission</text>
+    </g>
+    <g transform="translate(213.56,192.18)">
+      <polygon transform="translate(-78.57600021362305,78.57600021362305)" points="78.57600021362305,0 157.1520004272461,-78.57600021362305 78.57600021362305,-157.1520004272461 0,-78.57600021362305" stroke="#ab576a" stroke-width="1.4" fill="#fff3f5" />
+      <text x="0" y="5.0" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Usable sample?</text>
+    </g>
+    <g transform="translate(315.51,408.23)">
+      <polygon transform="translate(-69.4765625,69.4765625)" points="69.4765625,0 138.953125,-69.4765625 69.4765625,-138.953125 0,-69.4765625" stroke="#ab576a" stroke-width="1.4" fill="#fff3f5" />
+      <text x="0" y="5.0" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Local match?</text>
+    </g>
+    <g transform="translate(129.51,566.78)">
+      <rect width="243.015625" height="42.152000427246094" x="-121.5078125" y="-21.076000213623047" stroke="#ab576a" stroke-width="1.4" fill="#fcf8f8" rx="6" />
+      <text x="0" y="5.0" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Request a verification code</text>
+    </g>
+    <g transform="translate(382.05,694.78)">
+      <rect width="216.625" height="42.34400177001953" x="-108.3125" y="-21.172000885009766" stroke="#ab576a" stroke-width="1.4" fill="#fcf8f8" rx="6" />
+      <text x="0" y="5.0" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Update profile if eligible</text>
+    </g>
+    <g transform="translate(263.91,791.75)">
+      <rect width="220.828125" height="59.599998474121094" x="-110.4140625" y="-29.799999237060547" stroke="#ab576a" stroke-width="1.4" fill="#fcf8f8" rx="6" />
+      <text x="0" y="-4.5" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">Complete the requested</text>
+      <text x="0" y="14.5" font-size="16" font-weight="400" font-family="Helvetica,Arial,sans-serif" text-anchor="middle" fill="#30232a">action</text>
+    </g>
+  </g>
+</svg>

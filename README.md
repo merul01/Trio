@@ -1,25 +1,29 @@
-# Trio for macOS
+# Trio
 
-Form & Field is the local shopping app for Trio’s sign-in and checkout trials. Build the **Trio** scheme in `Trio.xcodeproj` and choose **My Mac** as the destination. The deployment target is macOS 26.1. From a terminal in the repository, you can run:
+<img align="right" width="88" height="88" src="Design/TrioIcon.svg" alt="Trio app icon">
 
-```sh
-xcodebuild -project Trio.xcodeproj -scheme Trio -configuration Debug -destination 'platform=macOS' -derivedDataPath /tmp/TrioShopBuild build
-open '/tmp/TrioShopBuild/Build/Products/Debug/Form & Field.app'
-```
+Trio explores whether the click a shopper already makes can help verify who is signing in or placing an order. On a Mac with a Force Touch trackpad, two people can press the same on-screen button while touching different parts of the trackpad, applying different pressure, or holding for different lengths of time. The idea is to learn one shopper’s usual press and ask for a code when a new press is unfamiliar. The shopper never has to memorize or repeat a secret gesture.
 
-## Try the shop
+This individual HCI project runs as a native Mac shop. **Create Account**, **Sign In** and **Place Order** let you try the same idea at enrollment, on a return visit and at checkout. Extending it to other merchants or websites is a future integration.
 
-1. Create an account with a test email and a new password. Read and accept the terms.
-2. Browse the collection and add an item to your bag. At checkout, enter a fictional delivery address and place the simulated order.
-3. Select **Account → Sign Out** to try sign-in with the same account. Accounts persist across launches. Your bag lasts for the shopping session. Choose **Save Delivery Address** to prefill future checkouts for this account. You can edit the fields for one order or choose **Save Changes** to update the saved address.
-4. When the app asks for a code in Debug or the local trial build, enter `123456`. The request expires in five minutes. Ordinary Release generates a fresh code in **Development → Open Test Mailbox** (⇧⌘M). Neither build sends email.
+## How verification works
 
-## Input and verification
+1. **Enroll.** The shopper chooses an email and password, accepts the terms, and clicks **Create Account**. A usable press can establish the first reference for that account. Trio completes a pointer submission after release and waits for a tracked finger to lift.
+2. **Recognize a returning shopper.** After the password check, the owner’s build compares the press against the enrolled profile. It uses finger position on the physical trackpad, pointer position within the button, peak first-stage pressure and press duration. Pressure is recorded on a continuous scale. Each account develops its own range.
+3. **Ask when uncertain.** An unfamiliar press, incomplete reading or keyboard submission triggers a verification code. After successful verification, an eligible press can update the profile. At checkout the same check happens before Trio issues a simulated receipt.
 
-The signup, sign-in and order buttons use the same native control. Each waits for pointer release before it submits. A complete Force Touch sample combines physical touch position, position within the button, peak first-stage pressure and press duration. Ambiguous or unavailable samples, including keyboard submissions, use the code flow at sign-in and checkout.
+The account profile is encrypted on this Mac. Click measurements are used only for authentication and its optional local trials. They are never used for marketing or personalization. The public source builds with code verification. The owner’s local build also includes the private matcher.
 
-The public source build uses a one-time code for sign-in and checkout. The owner’s local build automatically uses the optional private matcher when its SDK is installed in the ignored `PrivateBuild/` directory. The app encrypts account profiles with a salted password-derived key and keeps them on this Mac. It simulates payments and delivery.
+## See it in action
 
-In Debug or a build compiled with `TRIO_LOCAL_TRIAL`, turn on **Developer Mode** at the top of the shop. The pressure graph appears below the form. Use **Try a click** for a hardware demonstration, or submit signup, sign-in or checkout to inspect that action. **See Details** opens the larger graph, physical trackpad map, button-position map and session reference picker. The time axis is relative to button-down. A brief physical press can report its first pressure event just before that point. A tap that provides no measurable force follows code verification. Diagnostic reasons for complete samples are available with the owner’s updated private SDK. Turning the switch off discards the displayed traces. Each launch starts in shopping mode.
+Open the Debug or local-trial **Trio.app** and turn on **Developer Mode** at the top of the sign-in window. Press and release **Try a click** once lightly and once more firmly. **See Details** lets you compare the pressure curves over time and locate each press on two separate maps of the physical trackpad and the on-screen button. Practice clicks leave your account profile untouched.
 
-In a supervised hardware trial, a signed-in volunteer can choose **Development → Save Calibration Summary…** once sufficient usable presses are available. Saving creates a local JSON file containing a random study ID and aggregate pressure-variation measurements. Sharing is a separate choice. These summaries can inform future calibration across participants.
+To try the shopper flow, create a test account, add an item to the bag and check out with a fictional address. Choose **Save Delivery Address** to prefill that account’s next order. Sign out and sign back in to test a returning click. The local trial uses `123456` when prompted. Codes stay on the Mac, and payment and delivery are simulated. The minimum deployment target is macOS 26.1. [Build instructions, supported inputs and tested configurations](RUNNING.md) · [Design diagrams](DESIGN.md)
+
+## Could Trio flag an automated checkout?
+
+A software agent can click a precise on-screen location. That tells the shop where the pointer landed. A Force Touch trackpad can separately report where a finger touched its surface and how pressure changed. Trio uses those extra measurements to decide whether an enrolled account needs another check. A shopper using a mouse or keyboard can also produce no usable force reading. A code request alone establishes neither automation nor intent. [OSWorld computer-use research](https://osworld-v1.xlang.ai/) · [Apple’s touch coordinates](https://developer.apple.com/documentation/appkit/nstouch/normalizedposition) · [Apple’s pressure readings](https://developer.apple.com/documentation/appkit/nsevent/pressure)
+
+There is evidence that **how** someone operates a pointer can carry information. Acien and colleagues reported 93% average accuracy distinguishing human from synthetic mouse movements on their benchmark. Each observation was a cursor trajectory between clicks. The study did not measure pressure during a single Mac click. [BeCAPTCHA-Mouse, *Pattern Recognition* (2022)](https://biometrics.eps.uam.es/fierrez/files/2022_PR_BeCAPTCHA-Mouse_Acien.pdf)
+
+For a limited-stock sale, Trio can demonstrate an extra verification step on an unusual checkout. Its ability to distinguish automated orders from genuine shoppers remains unmeasured. A validation study would compare returning shoppers, other people and labeled automated sessions, report how often each group passes or receives a challenge, and test whether pressure adds value beyond timing and location alone.

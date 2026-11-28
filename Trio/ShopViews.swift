@@ -121,7 +121,7 @@ struct ShopViews: View {
                 HStack(spacing: 9) {
                     Image(systemName: "square.stack.3d.up")
                         .foregroundStyle(.secondary)
-                    Text("Form & Field")
+                    Text("Trio")
                         .font(.system(size: 17, weight: .semibold))
                 }
             }
@@ -384,7 +384,7 @@ struct ShopViews: View {
         authorizeOrder(sample) {
             guard activeOrderAttempt == attempt, page == .checkout else { return }
             activeOrderAttempt = nil
-            receipt = ShopReceipt(number: "FF-" + attempt.uuidString.prefix(8), lines: ordered)
+            receipt = ShopReceipt(number: "TRIO-" + attempt.uuidString.prefix(8), lines: ordered)
             quantities = [:]
             address = DeliveryAddress()
             savedAddress = nil

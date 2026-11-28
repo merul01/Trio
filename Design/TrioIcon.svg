@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
+     viewBox="0 0 512 512" role="img" aria-labelledby="iconTitle iconDescription">
+  <title id="iconTitle">Trio</title>
+  <desc id="iconDescription">A white geometric Trio wordmark on a crimson rounded tile.</desc>
+  <style>
+    #finder-wordmark { display: none; }
+    @media (max-width: 20px) {
+      #wordmark { display: none; }
+      #finder-wordmark { display: inline; }
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="crimson" x1="112" y1="35" x2="376" y2="474" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E03243"/>
+      <stop offset=".55" stop-color="#CA2038"/>
+      <stop offset="1" stop-color="#AD142F"/>
+    </linearGradient>
+    <path id="tile" d="M 159,29 H 353
+      C 401,29 425,34 445,53 C 472,76 483,101 483,158
+      V 352 C 483,409 472,434 445,457 C 425,476 401,481 353,481
+      H 159 C 111,481 87,476 67,457 C 40,434 29,409 29,352
+      V 158 C 29,101 40,76 67,53 C 87,34 111,29 159,29 Z"/>
+  </defs>
+
+  <g id="tile-layers">
+    <use href="#tile" transform="translate(0 2)" fill="#540C24" fill-opacity=".22"/>
+    <use href="#tile" fill="url(#crimson)"/>
+  </g>
+
+  <g id="wordmark" fill="white" transform="translate(0 5)">
+    <!-- The angled ends on T, r and the dot repeat the same cut. -->
+    <path id="letter-T" d="M 68,181 H 183 L 173,215 H 144 V 313 H 107 V 215 H 68 Z"/>
+    <path id="letter-r" d="M 157,313 V 220 H 189 V 234
+      C 197,223 210,217 225,217 H 241 L 231,250 H 220
+      C 204,250 192,260 192,278 V 313 Z"/>
+    <path id="letter-i" d="M 249,180 H 285 L 277,207 H 249 Z M 249,220 H 284 V 313 H 249 Z"/>
+    <path id="letter-o" fill-rule="evenodd" d="M 362,216
+      C 398,216 423,235 432,252 C 440,269 437,285 427,296
+      C 415,309 398,316 369,316 H 361
+      C 324,316 300,297 297,270 C 294,242 316,216 354,216 Z
+      M 359,247 C 343,247 333,254 333,266 C 333,278 344,285 359,285 H 374
+      C 391,285 401,278 401,266 C 401,254 391,247 374,247 Z"/>
+  </g>
+
+  <!-- An optical cut for 16px Finder rows. Open counters and pixel-aligned
+       stems keep the full name readable at the smallest catalog size. -->
+  <g id="finder-wordmark" fill="white" transform="scale(32)">
+    <path id="finder-T" d="M 2,5 H 6 L 5.7,6.25 H 4.22 V 10.75 H 3 V 6.25 H 2 Z"/>
+    <path id="finder-r" d="M 5,10.75 V 7 H 6 V 7.45 Q 6.5,6.95 7.1,6.95 H 7.65
+      L 7.32,8.08 H 7.03 Q 6.1,8.08 6.1,9.16 V 10.75 Z"/>
+    <path id="finder-i" d="M 8,5 H 9.25 L 9,6.1 H 8 Z M 8,7 H 9.1 V 10.75 H 8 Z"/>
+    <path id="finder-o" fill-rule="evenodd" d="M 12,6.9
+      C 13.4,6.9 14.2,7.62 14.2,8.88 C 14.2,10.14 13.4,10.85 12,10.85
+      C 10.6,10.85 9.8,10.14 9.8,8.88 C 9.8,7.62 10.6,6.9 12,6.9 Z
+      M 12,8.05 C 11.33,8.05 11,8.32 11,8.88 C 11,9.43 11.33,9.7 12,9.7
+      C 12.67,9.7 13,9.43 13,8.88 C 13,8.32 12.67,8.05 12,8.05 Z"/>
+  </g>
+</svg>

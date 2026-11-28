@@ -93,7 +93,7 @@ struct RootView: View {
             Text("Save a local file for an optional authentication study. It contains a random study ID, a sample count and a summary of pressure variation. A researcher can use it with other participants’ summaries to tune authentication. Your email, click locations and individual presses are excluded.")
         }
         .fileExporter(isPresented: $showSavePanel, document: summary, contentType: .json,
-                      defaultFilename: "Form and Field calibration") { result in
+                      defaultFilename: "Trio calibration") { result in
             summary = nil
             if case .failure(let error) = result { session.operationError = error.localizedDescription }
         }
@@ -143,7 +143,7 @@ private struct AccountView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Label("Form & Field", systemImage: "square.stack.3d.up")
+                Label("Trio", systemImage: "square.stack.3d.up")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(Color(red: 0.16, green: 0.19, blue: 0.16))
                     .padding(30)

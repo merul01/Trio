@@ -6,5 +6,6 @@
 *.a
 *.account
 Form and Field calibration*.json
+Trio calibration*.json
 .DS_Store
 .Rhistory
